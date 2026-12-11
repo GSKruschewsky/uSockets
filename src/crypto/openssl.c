@@ -201,6 +201,24 @@ struct us_internal_ssl_socket_t *ssl_on_end(struct us_internal_ssl_socket_t *s) 
     return us_internal_ssl_socket_close(s, 0, NULL);
 }
 
+/* Closes the socket from ssl_on_data, after handing the application the plaintext this pass already
+ * decrypted: those records were complete and authenticated, and the peer's last data usually shares
+ * a read with its close_notify (an HTTP response with "Connection: close", a WebSocket close frame
+ * followed by the TLS shutdown) or with the record that failed */
+static struct us_internal_ssl_socket_t *ssl_close_after_read(struct us_internal_ssl_socket_t *s, struct loop_ssl_data *loop_ssl_data, int length) {
+    if (length) {
+        // the context can change if the application adopted the socket
+        struct us_internal_ssl_socket_context_t *context = (struct us_internal_ssl_socket_context_t *) us_socket_context(0, &s->s);
+
+        s = context->on_data(s, loop_ssl_data->ssl_read_output + LIBUS_RECV_BUFFER_PADDING, length);
+        if (us_socket_is_closed(0, &s->s)) {
+            return s;
+        }
+    }
+
+    return us_internal_ssl_socket_close(s, 0, NULL);
+}
+
 // this whole function needs a complete clean-up
 struct us_internal_ssl_socket_t *ssl_on_data(struct us_internal_ssl_socket_t *s, void *data, int length) {
     // note: this context can change when we adopt the socket!
@@ -257,8 +275,8 @@ struct us_internal_ssl_socket_t *ssl_on_data(struct us_internal_ssl_socket_t *s,
                     ERR_clear_error();
                 }
 
-                // terminate connection here
-                return us_internal_ssl_socket_close(s, 0, NULL);
+                // terminate connection here, after emitting what we already read
+                return ssl_close_after_read(s, loop_ssl_data, read);
             } else {
                 // emit the data we have and exit
 
@@ -269,7 +287,7 @@ struct us_internal_ssl_socket_t *ssl_on_data(struct us_internal_ssl_socket_t *s,
 
                 // assume we emptied the input buffer fully or error here as well!
                 if (loop_ssl_data->ssl_read_input_length) {
-                    return us_internal_ssl_socket_close(s, 0, NULL);
+                    return ssl_close_after_read(s, loop_ssl_data, read);
                 }
 
                 // cannot emit zero length to app
