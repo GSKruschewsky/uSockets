@@ -17,6 +17,9 @@ WIN32_EXPORT struct us_loop_t *us_create_loop(void *hint, void (*wakeup_cb)(stru
 /* Frees the loop immediately */
 WIN32_EXPORT void us_loop_free(struct us_loop_t *loop);
 
+/* Closes every socket on the loop, so that a borrowed loop is left without active handles; call it before freeing the contexts and the loop */
+WIN32_EXPORT void us_loop_close_sockets(struct us_loop_t *loop);
+
 /* Returns the loop user data extension */
 WIN32_EXPORT void *us_loop_ext(struct us_loop_t *loop);
 

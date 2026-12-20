@@ -274,6 +274,12 @@ struct us_loop_t *us_create_loop(void *hint, void (*wakeup_cb)(struct us_loop_t 
 /* Frees the loop immediately */
 void us_loop_free(struct us_loop_t *loop);
 
+/* Closes every socket of every context on the loop: listen sockets, open sockets (on_close is emitted)
+ * and connects that never opened (nothing is emitted). For an embedder that runs on a borrowed loop and
+ * has to leave no active handle behind on it: call it before freeing the contexts and the loop. The
+ * handlers it runs must not open new sockets. */
+void us_loop_close_sockets(struct us_loop_t *loop);
+
 /* Returns the loop user data extension */
 void *us_loop_ext(struct us_loop_t *loop);
 

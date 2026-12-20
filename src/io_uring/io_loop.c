@@ -308,6 +308,11 @@ void us_loop_free(struct us_loop_t *loop) {
 
 }
 
+/* Not implemented on this backend, like us_loop_free; keeps the link whole */
+void us_loop_close_sockets(struct us_loop_t *loop) {
+
+}
+
 struct us_loop_t *us_create_loop(void *hint, void (*wakeup_cb)(struct us_loop_t *loop), void (*pre_cb)(struct us_loop_t *loop), void (*post_cb)(struct us_loop_t *loop), unsigned int ext_size) {
 
     struct us_loop_t *loop = malloc(ext_size + sizeof(struct us_loop_t));
