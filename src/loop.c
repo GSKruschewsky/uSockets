@@ -46,7 +46,32 @@ void us_internal_loop_data_init(struct us_loop_t *loop, void (*wakeup_cb)(struct
     us_internal_async_set(loop->data.wakeup_async, (void (*)(struct us_internal_async *)) wakeup_cb);
 }
 
+void us_loop_close_sockets(struct us_loop_t *loop) {
+    for (struct us_socket_context_t *context = loop->data.head; context; context = context->next) {
+        while (context->head_listen_sockets) {
+            us_listen_socket_close(0, context->head_listen_sockets);
+        }
+        while (context->head_sockets) {
+            struct us_socket_t *s = context->head_sockets;
+            if (us_socket_is_established(0, s)) {
+                us_socket_close(0, s, 0, NULL);
+            } else {
+                /* Never opened: its ext is uninitialized, so on_close must not see it */
+                us_socket_close_connecting(0, s);
+            }
+        }
+    }
+
+    /* Sockets waiting in the low priority queue are not linked in their context */
+    while (loop->data.low_prio_head) {
+        us_socket_close(0, loop->data.low_prio_head, 0, NULL);
+    }
+}
+
 void us_internal_loop_data_free(struct us_loop_t *loop) {
+    /* Sockets closed since the last iteration: there is no further one to free them */
+    us_internal_free_closed_sockets(loop);
+
 #ifndef LIBUS_NO_SSL
     us_internal_free_loop_ssl_data(loop);
 #endif

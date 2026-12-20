@@ -120,6 +120,8 @@ tests: default
 	./connect_error_test$(EXEC_SUFFIX)
 	$(CC) -O3 $(CFLAGS) -o ssl_close_test$(EXEC_SUFFIX) tests/ssl_close_test.c $(LDFLAGS)
 	./ssl_close_test$(EXEC_SUFFIX)
+	$(CC) -O3 $(CFLAGS) -o loop_close_test$(EXEC_SUFFIX) tests/loop_close_test.c $(LDFLAGS)
+	./loop_close_test$(EXEC_SUFFIX)
 
 swift_examples:
 	swiftc -O -I . examples/swift_http_server/main.swift uSockets.a -o swift_http_server
