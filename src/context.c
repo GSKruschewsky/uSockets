@@ -397,8 +397,10 @@ struct us_socket_t *us_socket_context_connect(int ssl, struct us_socket_context_
     int source_is_numeric = !source_host || bsd_resolve_source_addr(source_host, 1, &source_result) == 0;
 
     if (host_is_numeric && source_is_numeric) {
-        int error = 0;
-        LIBUS_SOCKET_DESCRIPTOR connect_socket_fd = bsd_create_connect_socket_resolved(result, source_result, options, &error);
+        /* The destination and source entries of one address family (LIBUS_CONNECT_IPV4_ONLY / _IPV6_ONLY) */
+        struct addrinfo *dest, *source;
+        int error = bsd_pick_connect_addrs(result, source_result, options, &dest, &source);
+        LIBUS_SOCKET_DESCRIPTOR connect_socket_fd = error ? LIBUS_SOCKET_ERROR : bsd_create_connect_socket_resolved(dest, source, options, &error);
         bsd_free_addrinfo(source_result);
         bsd_free_addrinfo(result);
 

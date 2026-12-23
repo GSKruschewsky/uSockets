@@ -18,6 +18,7 @@
 /swift_http_server
 /recv_buffer_test
 /connect_error_test
+/connect_family_test
 /ssl_close_test
 /loop_close_test
 ssl_close_test_*.pem

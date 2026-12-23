@@ -52,6 +52,19 @@ enum {
     LIBUS_LISTEN_EXCLUSIVE_PORT
 };
 
+/* Options of us_socket_context_connect (bit flags). Without a family flag a connect uses the first
+ * address the host resolves to, or, when a source host is given, the first one of the source's
+ * address family (an IPv4 source cannot be bound to an IPv6 socket, nor the reverse). A family flag
+ * restricts both: a host name is looked up in that family only (no address of it: a lookup error,
+ * see LIBUS_CONNECT_ERROR_RESOLVE_BASE), and a numeric host or a source address of the other family
+ * fails with EAFNOSUPPORT (WSAEAFNOSUPPORT on Windows); both flags fail with EINVAL. */
+enum {
+    /* Connect over IPv4 only */
+    LIBUS_CONNECT_IPV4_ONLY = 1 << 8,
+    /* Connect over IPv6 only */
+    LIBUS_CONNECT_IPV6_ONLY = 1 << 9
+};
+
 /* Library types publicly available */
 struct us_socket_t;
 struct us_timer_t;

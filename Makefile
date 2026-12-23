@@ -118,6 +118,8 @@ tests: default
 	./recv_buffer_test$(EXEC_SUFFIX)
 	$(CC) -O3 $(CFLAGS) -o connect_error_test$(EXEC_SUFFIX) tests/connect_error_test.c $(LDFLAGS)
 	./connect_error_test$(EXEC_SUFFIX)
+	$(CC) -O3 $(CFLAGS) -o connect_family_test$(EXEC_SUFFIX) tests/connect_family_test.c $(LDFLAGS)
+	./connect_family_test$(EXEC_SUFFIX)
 	$(CC) -O3 $(CFLAGS) -o ssl_close_test$(EXEC_SUFFIX) tests/ssl_close_test.c $(LDFLAGS)
 	./ssl_close_test$(EXEC_SUFFIX)
 	$(CC) -O3 $(CFLAGS) -o loop_close_test$(EXEC_SUFFIX) tests/loop_close_test.c $(LDFLAGS)
