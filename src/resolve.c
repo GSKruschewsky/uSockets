@@ -138,14 +138,16 @@ static void us_internal_resolve_unlink(struct us_loop_t *loop, struct us_interna
 
 /* Resolver thread body: the only thing that ever blocks on the resolver */
 static void us_internal_resolve_thread(struct us_internal_resolve_request_t *r) {
-    r->error = bsd_resolve_connect_addr(r->host, r->port, 0, &r->result);
-
-    /* A source host that does not resolve is ignored, as it always was */
-    if (!r->error && r->source_host) {
+    /* A source host that does not resolve is ignored, as it always was; one that does decides, unless the
+     * options do, the family the destination is looked up in (a resolver may answer a name with an address of
+     * a family only when asked for that family) */
+    if (r->source_host) {
         if (bsd_resolve_source_addr(r->source_host, 0, &r->source_result) != 0) {
             r->source_result = NULL;
         }
     }
+
+    r->error = bsd_resolve_connect_addr_family(r->host, r->port, 0, bsd_connect_lookup_family(r->source_result, r->options), &r->result);
 
     us_internal_mutex_lock(&r->mutex);
     if (r->cancelled) {
@@ -214,7 +216,10 @@ static void us_internal_resolve_complete(struct us_internal_resolve_request_t *r
     int error = r->error ? LIBUS_CONNECT_ERROR_RESOLVE_BASE - (r->error < 0 ? -r->error : r->error) : 0;
 
     if (!error) {
-        LIBUS_SOCKET_DESCRIPTOR fd = bsd_create_connect_socket_resolved(r->result, r->source_result, r->options, &error);
+        /* The destination and source entries of one address family (LIBUS_CONNECT_IPV4_ONLY / _IPV6_ONLY) */
+        struct addrinfo *dest, *source;
+        error = bsd_pick_connect_addrs(r->result, r->source_result, r->options, &dest, &source);
+        LIBUS_SOCKET_DESCRIPTOR fd = error ? LIBUS_SOCKET_ERROR : bsd_create_connect_socket_resolved(dest, source, r->options, &error);
         if (fd != LIBUS_SOCKET_ERROR) {
             if (s->rx_timestamps) {
                 bsd_socket_enable_rx_timestamps(fd);

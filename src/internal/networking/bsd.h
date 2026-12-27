@@ -116,8 +116,15 @@ LIBUS_SOCKET_DESCRIPTOR bsd_create_udp_socket(const char *host, int port);
  * numeric_only set they never block (AI_NUMERICHOST) and fail for anything but a literal IP. */
 struct addrinfo;
 int bsd_resolve_connect_addr(const char *host, int port, int numeric_only, struct addrinfo **result);
+/* The same, restricted to one family (AF_UNSPEC: any): a resolver may give a name an address only when asked for its family */
+int bsd_resolve_connect_addr_family(const char *host, int port, int numeric_only, int family, struct addrinfo **result);
+/* The family a connect's name lookup asks for: forced by LIBUS_CONNECT_IPV4_ONLY / _IPV6_ONLY, else the source's, else AF_UNSPEC */
+int bsd_connect_lookup_family(struct addrinfo *source_result, int options);
 int bsd_resolve_source_addr(const char *source_host, int numeric_only, struct addrinfo **result);
 void bsd_free_addrinfo(struct addrinfo *result);
+/* Picks the entries of the resolved lists that one connect uses (see LIBUS_CONNECT_IPV4_ONLY):
+ * returns 0, or EINVAL / EAFNOSUPPORT (their WSA codes on Windows) */
+int bsd_pick_connect_addrs(struct addrinfo *result, struct addrinfo *source_result, int options, struct addrinfo **dest, struct addrinfo **source);
 /* Creates the socket, binds it to source_result if given and starts the non-blocking connect.
  * On failure returns LIBUS_SOCKET_ERROR and stores the socket error in *error (if non-null) */
 LIBUS_SOCKET_DESCRIPTOR bsd_create_connect_socket_resolved(struct addrinfo *result, struct addrinfo *source_result, int options, int *error);

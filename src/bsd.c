@@ -814,9 +814,13 @@ static int bsd_last_error() {
 }
 
 int bsd_resolve_connect_addr(const char *host, int port, int numeric_only, struct addrinfo **result) {
+    return bsd_resolve_connect_addr_family(host, port, numeric_only, AF_UNSPEC, result);
+}
+
+int bsd_resolve_connect_addr_family(const char *host, int port, int numeric_only, int family, struct addrinfo **result) {
     struct addrinfo hints;
     memset(&hints, 0, sizeof(struct addrinfo));
-    hints.ai_family = AF_UNSPEC;
+    hints.ai_family = family;
     hints.ai_socktype = SOCK_STREAM;
     hints.ai_flags = numeric_only ? AI_NUMERICHOST : 0;
 
@@ -840,6 +844,51 @@ void bsd_free_addrinfo(struct addrinfo *result) {
     if (result) {
         freeaddrinfo(result);
     }
+}
+
+int bsd_connect_lookup_family(struct addrinfo *source_result, int options) {
+    int ipv4_only = (options & LIBUS_CONNECT_IPV4_ONLY) != 0, ipv6_only = (options & LIBUS_CONNECT_IPV6_ONLY) != 0;
+    if (ipv4_only != ipv6_only) {
+        return ipv4_only ? AF_INET : AF_INET6;
+    }
+    /* Both flags: bsd_pick_connect_addrs refuses them; none: the source's family, if there is a source */
+    return (!ipv4_only && source_result) ? source_result->ai_family : AF_UNSPEC;
+}
+
+/* The first entry of a resolved list that has the given family (AF_UNSPEC: the first entry) */
+static struct addrinfo *bsd_first_of_family(struct addrinfo *list, int family) {
+    for (struct addrinfo *a = list; a; a = a->ai_next) {
+        if (family == AF_UNSPEC || a->ai_family == family) {
+            return a;
+        }
+    }
+    return NULL;
+}
+
+int bsd_pick_connect_addrs(struct addrinfo *result, struct addrinfo *source_result, int options, struct addrinfo **dest, struct addrinfo **source) {
+#ifdef _WIN32
+    const int invalid = WSAEINVAL, no_family = WSAEAFNOSUPPORT;
+#else
+    const int invalid = EINVAL, no_family = EAFNOSUPPORT;
+#endif
+    int ipv4_only = (options & LIBUS_CONNECT_IPV4_ONLY) != 0, ipv6_only = (options & LIBUS_CONNECT_IPV6_ONLY) != 0;
+    *dest = *source = NULL;
+    if (ipv4_only && ipv6_only) {
+        return invalid;
+    }
+
+    /* The family the options ask for, else the source's, else whatever the destination resolves to first */
+    int family = ipv4_only ? AF_INET : (ipv6_only ? AF_INET6 : AF_UNSPEC);
+    if (source_result) {
+        *source = bsd_first_of_family(source_result, family);
+        if (!*source) {
+            return no_family;
+        }
+        family = (*source)->ai_family;
+    }
+
+    *dest = bsd_first_of_family(result, family);
+    return *dest ? 0 : no_family;
 }
 
 LIBUS_SOCKET_DESCRIPTOR bsd_create_connect_socket_resolved(struct addrinfo *result, struct addrinfo *source_result, int options, int *error) {
@@ -883,18 +932,23 @@ LIBUS_SOCKET_DESCRIPTOR bsd_create_connect_socket_resolved(struct addrinfo *resu
 }
 
 LIBUS_SOCKET_DESCRIPTOR bsd_create_connect_socket(const char *host, int port, const char *source_host, int options) {
-    struct addrinfo *result;
-    if (bsd_resolve_connect_addr(host, port, 0, &result) != 0) {
-        return LIBUS_SOCKET_ERROR;
-    }
-
-    /* A source host that does not resolve is ignored, as it always was */
+    /* A source host that does not resolve is ignored, as it always was; one that does decides the family looked up */
     struct addrinfo *source_result = NULL;
     if (source_host && bsd_resolve_source_addr(source_host, 0, &source_result) != 0) {
         source_result = NULL;
     }
 
-    LIBUS_SOCKET_DESCRIPTOR fd = bsd_create_connect_socket_resolved(result, source_result, options, NULL);
+    struct addrinfo *result;
+    if (bsd_resolve_connect_addr_family(host, port, 0, bsd_connect_lookup_family(source_result, options), &result) != 0) {
+        bsd_free_addrinfo(source_result);
+        return LIBUS_SOCKET_ERROR;
+    }
+
+    struct addrinfo *dest, *source;
+    LIBUS_SOCKET_DESCRIPTOR fd = LIBUS_SOCKET_ERROR;
+    if (bsd_pick_connect_addrs(result, source_result, options, &dest, &source) == 0) {
+        fd = bsd_create_connect_socket_resolved(dest, source, options, NULL);
+    }
 
     bsd_free_addrinfo(source_result);
     freeaddrinfo(result);
